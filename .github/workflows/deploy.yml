@@ -13,11 +13,12 @@ permissions:
 
 jobs:
   deploy:
+    name: Deploy Website to AWS EC2
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout GitHub Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Install rsync
         run: |
@@ -42,17 +43,48 @@ jobs:
 
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Deploy Website
+      - name: Test EC2 SSH Connection
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            "$EC2_USER@$EC2_HOST" \
+            "echo 'EC2 connection successful'"
+
+      - name: Deploy Website to Project Directory
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
         run: |
           rsync -avz \
-            -e "ssh -i ~/.ssh/deploy_key" \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='.env' \
+            --exclude='README.md' \
+            -e "ssh -i ~/.ssh/deploy_key" \
             ./ "$EC2_USER@$EC2_HOST:/home/ubuntu/projects/vamsi-portfolio/"
 
-      - name: Deployment Success
-        run: echo "Website successfully deployed to EC2!"
+      - name: Publish Website to Nginx
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            "$EC2_USER@$EC2_HOST" \
+            "sudo rsync -av \
+            --exclude='.env' \
+            /home/ubuntu/projects/vamsi-portfolio/ \
+            /var/www/html/ &&
+            sudo nginx -t &&
+            sudo systemctl reload nginx"
+
+      - name: Verify Deployment
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            "$EC2_USER@$EC2_HOST" \
+            "test -f /var/www/html/index.html &&
+             echo 'Website deployment successful'"
