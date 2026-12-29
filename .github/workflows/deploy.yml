@@ -101,4 +101,4 @@ jobs:
               stat /var/www/html/index.html"
 
       - name: Deployment Completed
-        run: echo "Kanumuri AI Tech Website deployment completed successfully!"
+        run: echo "Vamsi AI Tech Website deployment completed successfully!"
